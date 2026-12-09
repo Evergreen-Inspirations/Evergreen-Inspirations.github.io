@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore Seattle building records by neighborhood and preliminary CBPS tier. A capstone project in development by Chris Evergreen.">
+  <title>Seattle Building Database | Evergreen Inspirations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+  <style>
+    .db-intro{background:var(--evergreen-dark);color:var(--white);padding:3rem clamp(1.25rem,7vw,8rem)}
+    .db-intro h1{font-size:clamp(2.4rem,5vw,4.5rem);max-width:1000px}.db-intro p{max-width:850px}.db-intro .lede{color:#dbe9e3;font-size:1.1rem}
+    .db-workspace{padding:2rem clamp(1.25rem,5vw,6rem)}.db-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(200px,1.5fr);gap:1rem;margin-bottom:1rem}
+    .db-filters label{display:flex;flex-direction:column;gap:.4rem;font-size:.95rem;font-weight:600}.db-filters select,.db-filters input{width:100%;min-height:48px;padding:.65rem .75rem;border:1px solid var(--line);border-radius:4px;background:var(--white);color:var(--ink);font:inherit}
+    .db-filters select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2310231e' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 1rem center;padding-right:2.5rem}
+    .db-context{background:var(--mist);padding:1rem 1.25rem;border-left:3px solid var(--evergreen);font-size:.95rem}.db-result-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+    .db-table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line)}.db-table{border-collapse:collapse;width:100%;min-width:780px}.db-table th,.db-table td{padding:.85rem 1rem;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.db-table th{background:var(--mist);font-size:.9rem}.db-table td{font-size:.95rem}.db-table td:nth-child(5){text-align:right;white-space:nowrap}.db-table td a{color:var(--evergreen);font-weight:600}.db-table small{display:block;color:var(--muted);font-size:.85rem;max-width:420px;margin-top:.35rem}
+    .db-pager{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem}.db-pager button{font:inherit;min-height:44px;padding:.5rem 1rem;background:var(--white);border:1px solid var(--evergreen);border-radius:4px;color:var(--evergreen);cursor:pointer}.db-pager button:disabled{opacity:.45;cursor:default}.db-method{max-width:1050px;margin:3rem 0}.db-method h2{font-size:2rem}.db-method li{margin-bottom:.7rem}.db-links{display:flex;gap:1.5rem;flex-wrap:wrap}.db-links a{color:var(--evergreen);font-weight:600}
+    .db-status{font-size:.95rem;font-weight:600}#db-error{color:#8a2525}.db-table caption{padding:1rem;text-align:left;font-weight:600}
+    @media(max-width:900px){.db-filters{grid-template-columns:1fr 1fr}}@media(max-width:540px){.db-filters{grid-template-columns:1fr}.db-workspace{padding:1.5rem 1rem}.db-result-top{align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to database</a>
+  <header class="site-header"><a class="brand" href="../../"><span class="brand-mark" aria-hidden="true">EI</span><span>Evergreen Inspirations</span></a><a class="text-link" href="../../#portfolio">Portfolio home</a></header>
+  <main id="main">
+    <section class="db-intro">
+      <p class="eyebrow">Capstone in development</p>
+      <h1>Seattle Building Outreach Database</h1>
+      <p class="lede">A neighborhood-based starting point for connecting building owners with practical Clean Buildings support. Explore public building records, preliminary tier screening, and map locations across Seattle.</p>
+      <p>Developed by Chris Evergreen as groundwork for a proposed owner-assistance capstone, beginning in Georgetown and nearby communities.</p>
+    </section>
+    <section class="db-workspace" aria-label="Building database">
+      <p class="db-context"><strong>Research snapshot: December 9, 2026.</strong> Based on Seattle’s 2025 benchmarking inventory. Tier labels are preliminary size/use screening. State CBPS compliance, exemptions, and deadlines for individual properties have not been verified.</p>
+      <div class="db-filters">
+        <label>Neighborhood group<select id="group"><option value="">All Seattle</option></select></label>
+        <label>Neighborhood<select id="neighborhood"><option value="">All neighborhoods</option></select></label>
+        <label>Screened tier<select id="tier"><option value="">All tiers</option><option value="2">Tier 2 candidates</option><option value="1">Tier 1 candidates</option><option value="Needs Review">Needs Review</option><option value="None">None</option></select></label>
+        <label>Search buildings<input id="search" type="search" placeholder="Building name, address, or use"></label>
+      </div>
+      <div class="db-result-top"><p id="result-count" class="db-status" role="status" aria-live="polite">Loading building records…</p><a class="text-link" href="data.json" download="seattle-building-screening.json">Download public data</a></div>
+      <p id="db-error" role="alert" hidden></p>
+      <div class="db-table-wrap" tabindex="0" role="region" aria-label="Scrollable building results">
+        <table class="db-table"><caption>Public property records and preliminary screening</caption><thead><tr><th scope="col">Building / property</th><th scope="col">Address</th><th scope="col">Neighborhood</th><th scope="col">Screened tier</th><th scope="col">Area (ft²)</th><th scope="col">Location</th></tr></thead><tbody id="results"></tbody></table>
+      </div>
+      <div class="db-pager"><button id="previous" type="button" disabled>Previous</button><span id="page-status" aria-live="polite"></span><button id="next" type="button" disabled>Next</button></div>
+      <section class="db-method" aria-labelledby="method-heading">
+        <h2 id="method-heading">From public data to useful outreach</h2>
+        <p>The proposed capstone asks what helps local owners begin benchmarking, energy-management planning, and operations-and-maintenance work. This database supports identifying potential participants; owner interviews and technical assistance are the next phase.</p>
+        <ul>
+          <li><strong>Inventory:</strong> 3,610 city property records. Some records contain multiple buildings. The inventory mainly covers properties larger than 20,000 ft² and does not include every small commercial building.</li>
+          <li><strong>Neighborhoods:</strong> Published coordinates are matched to Seattle’s City Clerk neighborhood atlas, an unofficial boundary dataset. Detailed names and aliases are retained. West Seattle includes Delridge; Central District groups the atlas’s Central Area.</li>
+          <li><strong>Screening:</strong> Positive owner-reported building area is used first, otherwise assessor building area. Parking is excluded. Conflicting area thresholds, mixed uses, multiple buildings, condominium ownership, and possible federal/tribal ownership are flagged for review.</li>
+          <li><strong>Limits:</strong> Tier candidates still need Commerce confirmation and an exemption review. City benchmarking status does not establish state CBPS compliance. No properties in this snapshot are screened as None; that filter is reserved for later verified exclusions.</li>
+          <li><strong>Snapshot:</strong> This public view is a dated copy. It does not automatically update from the working spreadsheet.</li>
+        </ul>
+        <div class="db-links"><a href="https://data.seattle.gov/Built-Environment/Building-Energy-Benchmarking-Data-2015-Present/teqw-tu6e" target="_blank" rel="noopener noreferrer">Seattle source data</a><a href="https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services/nma_nhoods_sub/FeatureServer/0" target="_blank" rel="noopener noreferrer">Neighborhood source</a><a href="https://www.commerce.wa.gov/cbps/tier-2-compliance/" target="_blank" rel="noopener noreferrer">Commerce Tier 2 guidance</a><a href="https://docs.google.com/spreadsheets/d/1yjs_9s38yYXyHFKyXseNUtlkhPqAbu8LbKlAtsThEYU/edit" target="_blank" rel="noopener noreferrer">Working Google Sheet (access required)</a></div>
+      </section>
+    </section>
+  </main>
+  <footer><a class="brand footer-brand" href="../../">Evergreen Inspirations</a><p>Chris Evergreen · Seattle, Washington</p></footer>
+  <script>
+    'use strict';
+    const controls={group:document.getElementById('group'),neighborhood:document.getElementById('neighborhood'),tier:document.getElementById('tier'),search:document.getElementById('search')};
+    const body=document.getElementById('results'),count=document.getElementById('result-count'),pageStatus=document.getElementById('page-status'),previous=document.getElementById('previous'),next=document.getElementById('next');
+    let records=[],filtered=[],page=0;const pageSize=50;
+    function options(select,values,label){select.replaceChildren(new Option(label,''),...values.map(v=>new Option(v,v)));}
+    function neighborhoods(){const group=controls.group.value;options(controls.neighborhood,[...new Set(records.filter(r=>!group||r.group===group).map(r=>r.neighborhood))].sort(),'All neighborhoods');}
+    function render(){
+      body.replaceChildren();const shown=filtered.slice(page*pageSize,(page+1)*pageSize);
+      for(const r of shown){const tr=document.createElement('tr');const values=[r.name,r.address,r.neighborhood,r.tier==='1'||r.tier==='2'?'Tier '+r.tier+' candidate':r.tier,r.area?.toLocaleString('en-US')||'Unknown'];
+        values.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===0){const note=document.createElement('small');note.textContent=r.use+' · OSE '+r.id;td.append(note);}tr.append(td);});
+        const location=document.createElement('td'),link=document.createElement('a');link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.latitude+','+r.longitude);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Map';link.setAttribute('aria-label','Map location for '+r.name);location.append(link);tr.append(location);body.append(tr);
+      }
+      if(!shown.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='No records match these filters.';tr.append(td);body.append(tr);}
+      count.textContent=filtered.length.toLocaleString('en-US')+' matching records of '+records.length.toLocaleString('en-US');
+      const pages=Math.max(1,Math.ceil(filtered.length/pageSize));pageStatus.textContent='Page '+(page+1)+' of '+pages;previous.disabled=page===0;next.disabled=(page+1)>=pages;
+    }
+    function filter(){page=0;const group=controls.group.value,hood=controls.neighborhood.value,tier=controls.tier.value,q=controls.search.value.trim().toLowerCase();filtered=records.filter(r=>(!group||r.group===group)&&(!hood||r.neighborhood===hood)&&(!tier||r.tier===tier)&&(!q||[r.name,r.address,r.use,r.aliases,r.neighborhood].join(' ').toLowerCase().includes(q)));render();}
+    controls.group.addEventListener('change',()=>{neighborhoods();filter();});controls.neighborhood.addEventListener('change',filter);controls.tier.addEventListener('change',filter);controls.search.addEventListener('input',filter);previous.addEventListener('click',()=>{page--;render();});next.addEventListener('click',()=>{page++;render();});
+    fetch('data.json').then(r=>{if(!r.ok)throw Error('Data request failed');return r.json();}).then(data=>{if(!Array.isArray(data)||!data.length)throw Error('No records returned');records=data;options(controls.group,[...new Set(records.map(r=>r.group))].sort(),'All Seattle');neighborhoods();filter();}).catch(()=>{count.textContent='Building records could not be loaded.';const error=document.getElementById('db-error');error.hidden=false;error.textContent='Please reload this page or use the public-data download link.';});
+  </script>
+</body>
+</html>
