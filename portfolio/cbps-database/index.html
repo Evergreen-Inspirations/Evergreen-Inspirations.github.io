@@ -41,7 +41,7 @@
         <label>Search buildings<input id="search" type="search" placeholder="Building name, address, or use"></label>
       </div>
       <p class="db-filter-help">Filter individual columns below. Click a column heading to sort; click again to reverse. Filters and sorting apply across all matching records. Location sorts south to north, then north to south. On smaller screens, scroll the table sideways to reach every column.</p><button class="db-reset" id="clear-filters" type="button">Clear all filters</button>
-      <div class="db-result-top"><p id="result-count" class="db-status" role="status" aria-live="polite">Loading building records…</p><div><button class="db-reset" id="download-view" type="button">Download current view (CSV)</button> <a class="text-link" href="data.json" download="seattle-building-screening.json">Download public data</a></div></div>
+      <div class="db-result-top"><p id="result-count" class="db-status" role="status" aria-live="polite">Loading building records…</p><div><button class="db-reset" id="download-view" type="button">Download current view (CSV)</button> <a class="text-link" href="data.json" download="seattle-building-screening.json">Download public data</a></div></div><p class="db-filter-help">The current-view export includes all matching rows in the selected sort order, across pages.</p>
       <p class="db-filter-help">Penalty estimates are hypothetical ceilings for Tier 2 candidates, using recorded area × $0.30/ft². They are not fees due or findings of noncompliance. <a href="#penalty-method">Calculation and source</a>.</p>
       <p id="db-error" role="alert" hidden></p>
       <div class="db-table-wrap" tabindex="0" role="region" aria-label="Scrollable building results">
