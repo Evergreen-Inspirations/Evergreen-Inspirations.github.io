@@ -14,6 +14,7 @@
 @media(max-width:700px){.hero{padding:32px 13px 23px}.sheet{margin:0 10px 26px}.body{padding:22px 16px}.forecast{grid-template-columns:1fr 1fr}.menu,.pantry ul{grid-template-columns:1fr}.dish{padding:17px}.section-head{display:block}.choice-box .add-ons{grid-template-columns:1fr}.banner{aspect-ratio:2.4/1}.controls button{flex:1}.foot{font-size:.78rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dish{transition:none}}
 .rank-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:3px 0 10px;padding:8px 10px;border-radius:9px;background:#e8ede6;font-size:.85rem;color:var(--green);font-weight:650}.rank-row select{font:inherit;padding:7px 8px;border:1px solid #b8c4b8;border-radius:6px;background:#fffdf8;color:var(--navy);min-width:116px}.rank-row select:focus-visible{outline:2px solid var(--green);outline-offset:2px}.dish.ranked .letter{background:var(--green);color:var(--cream)}.order{min-height:138px}
+.shared-results{margin-top:20px;padding:22px;border:1px solid #bdcabe;border-radius:13px;background:#eff3eb}.shared-results h2{margin-bottom:4px}.result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.refresh{border:1px solid #aabdb0;color:var(--green);background:#fffdf8;border-radius:8px;padding:8px 13px;font-weight:650}.refresh:hover{background:#e5ebe2}.ballot-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.vote-card{padding:16px;background:#fffdf8;border:1px solid #d6ded2;border-radius:10px;min-width:0}.vote-card h3{font-size:1.2rem;margin-bottom:8px}.vote-card ol{padding-left:23px;margin:.5rem 0}.vote-card li{margin:4px 0;font-size:.9rem}.vote-card .extra-note{color:#536170;font-size:.82rem}.winner{margin:14px 0 0;padding:14px;border-radius:10px;background:#dce8d9;color:#2b5340;font-weight:650}.score-list{margin:8px 0 0;padding-left:23px;font-size:.9rem}.score-list li{margin:4px 0}.choice-box button:disabled,.refresh:disabled{cursor:not-allowed;opacity:.55}.choice-box button[aria-pressed=true]{box-shadow:0 0 0 2px #eacb91}#voting-note{color:#d1dfdf;font-size:.8rem}.results-link{text-align:center;margin:0 0 20px;font-size:.9rem} @media(max-width:700px){.ballot-grid{grid-template-columns:1fr}.shared-results{padding:16px}}
 </style>
 </head>
 <body>
@@ -74,11 +75,19 @@
         <label><input type="checkbox" name="extra" value="A cozy lunch"> A cozy lunch</label>
         <label><input type="checkbox" name="extra" value="Stay warm indoors"> Stay warm indoors</label>
       </div>
-      <div class="controls"><button class="primary" type="button" id="copy">Copy my rankings ♡</button><button class="secondary" type="button" id="surprise">Surprise me!</button><button class="secondary" type="button" id="clear">Start over</button></div>
-      <label for="order">Your message to your boyfriend:</label>
+      <div class="controls"><button class="primary" type="button" id="save" disabled>Save my vote ♡</button><button class="secondary" type="button" id="copy">Copy my rankings</button><button class="secondary" type="button" id="surprise" aria-pressed="false">Surprise me!</button><button class="secondary" type="button" id="clear">Start over</button></div>
+      <label for="order">Your date menu order:</label>
       <textarea class="order" id="order" readonly aria-label="Your ranked date choices">Rank at least one main course, or choose Surprise me!</textarea>
       <p class="status" id="status" role="status"></p>
-      <p class="note" style="color:#d1dfdf;font-size:.8rem">Nothing is submitted or stored. Copy your rankings and send them in a text, or just tell him your favorites in order.</p>
+      <p class="note" id="voting-note">Anyone can view the results. Use your personal voting link to save your ballot. No account needed.</p>
+    </section>
+    <section class="shared-results" aria-labelledby="results-heading" id="shared-results">
+      <div class="result-heading"><h2 id="results-heading">Our results ♡</h2><button class="refresh" type="button" id="refresh">Refresh results</button></div>
+      <p class="note" id="shared-message" role="status">Loading the two ballots…</p>
+      <div class="ballot-grid" id="both-ballots"></div>
+      <div id="shared-winner" class="winner" hidden></div>
+      <ol class="score-list" id="score-list"></ol>
+      <p class="note">First choice earns 4 points, second 3, third 2, fourth 1. Unranked options get 0. A tie stays a tie; “Surprise me” leaves the choice to the other person.</p>
     </section>
     <section class="pantry">
       <h2>Save for another winter day</h2>
@@ -98,30 +107,42 @@
 <p class="tiny">A small invitation to enjoy the shortest day of the year. <a href="/">Evergreen Inspirations</a></p>
 <script>
 (function(){
+'use strict';
 const titles={"A":"A — Laugh & lounge","B":"B — Thaw out together","C":"C — Library & little wonders","D":"D — Queer little Tacoma escape"};
-const ranks=[...document.querySelectorAll('select[name="rank"]')],extras=[...document.querySelectorAll('input[name="extra"]')],order=document.getElementById('order'),status=document.getElementById('status');
-const ordinal=['','1st','2nd','3rd','4th'];
-let surprise=false;
+const ranks=[...document.querySelectorAll('select[name="rank"]')],extras=[...document.querySelectorAll('input[name="extra"]')],$=id=>document.getElementById(id),order=$('order'),status=$('status'),save=$('save'),refresh=$('refresh'),shared=$('shared-message'),cards=$('both-ballots'),winner=$('shared-winner'),scoreList=$('score-list'),note=$('voting-note');
+const ordinal=['','1st','2nd','3rd','4th'],token=new URLSearchParams(location.hash.slice(1)).get('v'),validLink=typeof token==='string'&&/^[a-f0-9]{64}$/.test(token),api='https://solstice-date-ballot.chris-c-evergreen.workers.dev';
+let surprise=false,me=null,busy=false,initialized=false,dirty=false,invalid=false;
 let prior=new Map(ranks.map(r=>[r,r.value]));
+function draft(){return {ranks:Object.fromEntries(ranks.filter(r=>r.value).map(r=>[r.dataset.course,Number(r.value)])),extras:extras.filter(r=>r.checked).map(r=>r.value),surprise}}
 function update(){
-const chosen=ranks.filter(r=>r.value).sort((a,b)=>Number(a.value)-Number(b.value));
-const add=extras.filter(r=>r.checked).map(r=>r.value);
-ranks.forEach(r=>{r.closest('.dish').classList.toggle('ranked',Boolean(r.value));prior.set(r,r.value)});
-order.value=(surprise?'Surprise me! You choose the main adventure.':chosen.length?'My ranked date choices:\n'+chosen.map(r=>ordinal[Number(r.value)]+' choice: '+titles[r.dataset.course]).join('\n'):'Rank at least one main course, or choose Surprise me!')+(add.length?'\nExtras: '+add.join('; ')+'.':'');
-status.textContent='';
+ const p=draft(),chosen=Object.entries(p.ranks).sort((a,b)=>a[1]-b[1]);
+ ranks.forEach(r=>{r.closest('.dish').classList.toggle('ranked',Boolean(r.value));prior.set(r,r.value)});
+ $('surprise').setAttribute('aria-pressed',String(surprise));
+ order.value=(surprise?'Surprise me! You choose the main adventure.':chosen.length?'My ranked date choices:\n'+chosen.map(([k,v])=>ordinal[v]+' choice: '+titles[k]).join('\n'):'Rank at least one main course, or choose Surprise me!')+(p.extras.length?'\nExtras: '+p.extras.join('; ')+'.':'');
+ save.disabled=!me||busy||(!surprise&&!chosen.length);status.textContent='';
 }
-ranks.forEach(r=>r.addEventListener('change',()=>{
-  surprise=false;
-  const former=prior.get(r),conflict=r.value&&ranks.find(other=>other!==r&&other.value===r.value);
-  if(conflict){conflict.value=former||''}
-  update();
-  if(conflict){status.textContent=former?'Rankings swapped to keep each place unique.':'The other option is now unranked.'}
-}));
-extras.forEach(r=>r.addEventListener('change',update));
-document.getElementById('surprise').addEventListener('click',()=>{ranks.forEach(r=>r.value='');surprise=true;update();status.textContent='Surprise menu selected.'});
-document.getElementById('clear').addEventListener('click',()=>{ranks.forEach(r=>r.value='');extras.forEach(r=>r.checked=false);surprise=false;update()});
-document.getElementById('copy').addEventListener('click',async()=>{if(!surprise&&!ranks.some(r=>r.value)){status.textContent='Rank at least one main course or choose Surprise me first.';return}try{await navigator.clipboard.writeText(order.value);status.textContent='Copied! Send it when you’re ready.'}catch(e){order.focus();order.select();status.textContent='Your choices are selected. Use Copy on your device.'}});
-update();
+function changed(){dirty=true;update()}
+ranks.forEach(r=>r.addEventListener('change',()=>{surprise=false;const former=prior.get(r),conflict=r.value&&ranks.find(other=>other!==r&&other.value===r.value);if(conflict)conflict.value=former||'';changed();if(conflict)status.textContent=former?'Rankings swapped to keep each place unique.':'The other option is now unranked.'}));
+extras.forEach(r=>r.addEventListener('change',changed));
+$('surprise').addEventListener('click',()=>{ranks.forEach(r=>r.value='');surprise=true;changed();status.textContent='Surprise menu selected. Save your vote when ready.'});
+$('clear').addEventListener('click',()=>{ranks.forEach(r=>r.value='');extras.forEach(r=>r.checked=false);surprise=false;changed();status.textContent='Draft cleared. Your previously saved ballot remains until you save a new ranking.'});
+$('copy').addEventListener('click',async()=>{if(!surprise&&!ranks.some(r=>r.value)){status.textContent='Rank at least one main course or choose Surprise me first.';return}try{await navigator.clipboard.writeText(order.value);status.textContent='Copied! Send it when you’re ready.'}catch(e){order.focus();order.select();status.textContent='Your choices are selected. Use Copy on your device.'}});
+function el(tag,value,classname){const node=document.createElement(tag);if(value!==undefined)node.textContent=value;if(classname)node.className=classname;return node}
+function ballotName(voter){return voter===1?'Christopher'+(me===1?' (you)':''):'Date partner'+(me===2?' (you)':'')}
+function resultScores(ballots){return Object.keys(titles).map(k=>({k,points:ballots.reduce((sum,b)=>sum+(b.surprise||!b.ranks[k]?0:5-b.ranks[k]),0)})).sort((a,b)=>b.points-a.points)}
+function render(data){
+ me=data.me||null;
+ note.textContent=me?'You are voting as '+ballotName(me)+'. Save your choices to update the shared results below. Anyone can see the results, but only your voting link can change your ballot.':invalid?'This voting link is not recognized. You can still view public results. Ask Christopher for your personal link.':'Anyone can view results. To save a ballot, use your personal voting link. No account needed.';
+ const ballots=data.ballots;cards.replaceChildren();scoreList.replaceChildren();winner.hidden=true;
+ for(const b of ballots){const card=el('article',undefined,'vote-card');card.append(el('h3',ballotName(b.voter)));if(!b.submitted){card.append(el('p','Waiting for a vote…','note'))}else if(b.surprise){card.append(el('p','Surprise me!'))}else{const list=el('ol');for(const [k,v] of Object.entries(b.ranks).sort((a,b)=>a[1]-b[1])){const item=el('li',titles[k]);item.value=v;list.append(item)}card.append(list)}if(b.submitted&&b.extras.length)card.append(el('p','Extras: '+b.extras.join(' · '),'extra-note'));cards.append(card)}
+ const count=ballots.filter(b=>b.submitted).length;shared.textContent=count+' of 2 ballots saved.';
+ if(count===2){const scores=resultScores(ballots);winner.hidden=false;if(scores[0].points===0){winner.textContent='Both chose Surprise me! Time for the tour guide to decide.'}else{const leaders=scores.filter(x=>x.points===scores[0].points);winner.textContent=(leaders.length>1?'A tie for your favorite: ':'Your shared favorite: ')+leaders.map(x=>titles[x.k]).join(' + ');for(const s of scores)scoreList.append(el('li',titles[s.k]+' — '+s.points+' '+(s.points===1?'point':'points')))}}else if(count===1){winner.hidden=false;winner.textContent='One vote is in! Your shared favorite appears when both ballots are saved.'}
+ if(!initialized&&me&&!dirty){const saved=ballots.find(b=>b.voter===me);if(saved?.submitted){ranks.forEach(r=>r.value=String(saved.ranks[r.dataset.course]||''));extras.forEach(r=>r.checked=saved.extras.includes(r.value));surprise=saved.surprise;update()}}initialized=true;save.disabled=!me||busy||(!surprise&&!ranks.some(r=>r.value));
+}
+async function request(method='GET',payload){const auth=validLink&&!invalid,headers=auth?{'Authorization':'Bearer '+token}:{};if(payload)headers['Content-Type']='application/json';const resp=await fetch(api+(auth?'/ballot':'/results'),{method,headers,body:payload?JSON.stringify(payload):undefined,cache:'no-store',credentials:'omit'});if(resp.status===401&&method==='GET'&&auth){invalid=true;return request()}if(!resp.ok)throw Error('Could not connect to the ballots');return await resp.json()}
+async function loadResults(){if(busy)return;busy=true;refresh.disabled=true;save.disabled=true;try{render(await request())}catch(e){shared.textContent='Results unavailable right now. Please try Refresh results.'}finally{busy=false;refresh.disabled=false;save.disabled=!me||(!surprise&&!ranks.some(r=>r.value))}}
+save.addEventListener('click',async()=>{if(!me||busy)return;const p=draft();if(!p.surprise&&!Object.keys(p.ranks).length)return;busy=true;save.disabled=true;refresh.disabled=true;save.textContent='Saving…';try{const data=await request('POST',p);dirty=false;render(data);status.textContent='Saved! Your shared results are updated below.';$('shared-results').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){status.textContent='Could not save your vote. Your selections are still here; try again.'}finally{busy=false;save.textContent='Save my vote ♡';refresh.disabled=false;save.disabled=!me||(!surprise&&!ranks.some(r=>r.value))}});
+refresh.addEventListener('click',loadResults);update();loadResults();setInterval(()=>{if(!document.hidden)loadResults()},20000);
 })();
 </script>
 </body>
